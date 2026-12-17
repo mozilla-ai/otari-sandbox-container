@@ -40,9 +40,41 @@ jobs:
       - name: Pytest
         run: uv run pytest tests/ -v
 
+  conformance:
+    name: code-execution contract
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: backend
+          persist-credentials: false
+
+      - uses: actions/checkout@v4
+        with:
+          repository: mozilla-ai/otari
+          ref: main
+          path: contract
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@v3
+
+      - name: Build the backend under test
+        run: docker build -t otari-conformance backend
+
+      - name: Verify the published contract
+        working-directory: contract
+        run: |
+          docker run -d --name conformance -p 127.0.0.1:8080:8080 otari-conformance
+          trap 'docker rm -f conformance' EXIT
+          curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:8080/health
+          uv run --no-project --with httpx --with jsonschema --with pyyaml \
+            python scripts/check_code_execution_conformance.py --base-url http://127.0.0.1:8080
+
   build-and-push:
     name: docker build (+ push on main)
-    needs: test
+    needs: [test, conformance]
     runs-on: ubuntu-latest
     permissions:
       contents: read
