@@ -68,7 +68,7 @@ jobs:
         run: |
           docker run -d --name conformance -p 127.0.0.1:8080:8080 otari-conformance
           trap 'docker rm -f conformance' EXIT
-          curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:8080/health
+          curl --fail --silent --show-error --retry 20 --retry-all-errors --retry-delay 1 http://127.0.0.1:8080/health
           uv run --no-project --with httpx --with jsonschema --with pyyaml \
             python scripts/check_code_execution_conformance.py --base-url http://127.0.0.1:8080
 
